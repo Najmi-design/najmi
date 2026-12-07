@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+:root {
+  --cims-primary-900: #12336B;
+  --cims-primary-700: #1D4ED8;
+  --cims-primary-600: #2563EB;
+  --cims-primary-100: #DBEAFE;
+  --cims-background: #F5F7FB;
+  --cims-surface: #FFFFFF;
+  --cims-text: #172033;
+  --cims-muted: #64748B;
+  --cims-success: #15803D;
+  --cims-warning: #B45309;
+  --cims-danger: #B91C1C;
+  --cims-border: #E2E8F0;
+}
+
+@theme inline {
+  --color-primary-900: var(--cims-primary-900);
+  --color-primary-700: var(--cims-primary-700);
+  --color-primary-600: var(--cims-primary-600);
+  --color-primary-100: var(--cims-primary-100);
+  --color-background: var(--cims-background);
+  --color-surface: var(--cims-surface);
+  --color-text: var(--cims-text);
+  --color-muted: var(--cims-muted);
+  --color-success: var(--cims-success);
+  --color-warning: var(--cims-warning);
+  --color-danger: var(--cims-danger);
+  --color-border: var(--cims-border);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background-color: var(--cims-background);
+  color: var(--cims-text);
+  font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
