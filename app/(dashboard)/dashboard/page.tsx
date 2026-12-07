@@ -12,31 +12,56 @@ import {
 } from "lucide-react";
 import { getDb } from "@/lib/db/mongodb";
 import { ensureSeeded } from "@/lib/db/seed";
-import { CONTRACT_PROFILE } from "@/lib/data/jadual7";
+import {
+  CONTRACT_PROFILE,
+  JADUAL_7_ACTIVITIES,
+} from "@/lib/data/jadual7";
 
 async function DashboardContent() {
   await connection();
-  await ensureSeeded();
-  const db = await getDb();
 
-  const [contract, activities, openIncidents, pmCount] = await Promise.all([
-    db
-      .collection("contracts")
-      .findOne({ contractNumber: CONTRACT_PROFILE.contractNumber }),
-    db
-      .collection("activities")
-      .find({ contractNumber: CONTRACT_PROFILE.contractNumber })
-      .toArray(),
-    db.collection("incidents").countDocuments({
-      contractNumber: CONTRACT_PROFILE.contractNumber,
-      status: { $ne: "Ditutup" },
-    }),
-    db
-      .collection("pmPlans")
-      .countDocuments({ contractNumber: CONTRACT_PROFILE.contractNumber }),
-  ]);
+  let dbError: string | null = null;
+  let contract: {
+    durationMonths?: number;
+    sstDate?: string | null;
+    endDate?: string | null;
+  } | null = null;
+  let activities: Array<Record<string, unknown>> = [];
+  let openIncidents = 0;
+  let pmCount = 0;
 
-  const totalActivities = activities.length;
+  try {
+    await ensureSeeded();
+    const db = await getDb();
+
+    [contract, activities, openIncidents, pmCount] = await Promise.all([
+      db
+        .collection<{
+          durationMonths?: number;
+          sstDate?: string | null;
+          endDate?: string | null;
+        }>("contracts")
+        .findOne({ contractNumber: CONTRACT_PROFILE.contractNumber }),
+      db
+        .collection("activities")
+        .find({ contractNumber: CONTRACT_PROFILE.contractNumber })
+        .toArray(),
+      db.collection("incidents").countDocuments({
+        contractNumber: CONTRACT_PROFILE.contractNumber,
+        status: { $ne: "Ditutup" },
+      }),
+      db
+        .collection("pmPlans")
+        .countDocuments({ contractNumber: CONTRACT_PROFILE.contractNumber }),
+    ]);
+  } catch (err) {
+    console.error("Dashboard MongoDB connection error:", err);
+    dbError =
+      "Sambungan ke MongoDB Atlas gagal. Sila pastikan DATABASE_URL dan AUTH_SECRET telah ditetapkan dalam Environment Variables Vercel serta IP Access List MongoDB Atlas membenarkan sambungan.";
+  }
+
+  const totalActivities =
+    activities.length > 0 ? activities.length : JADUAL_7_ACTIVITIES.length;
   const completedCount = activities.filter(
     (a) => a.status === "completed"
   ).length;
@@ -60,6 +85,16 @@ async function DashboardContent() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
+      {dbError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-danger"
+        >
+          <p className="font-semibold">Ralat Sambungan Pangkalan Data</p>
+          <p className="mt-1">{dbError}</p>
+        </div>
+      )}
+
       <section className="rounded-xl border border-border bg-surface p-6 shadow-xs">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>

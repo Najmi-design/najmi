@@ -7,10 +7,10 @@ declare global {
 const DB_NAME = "cims";
 
 function getClientPromise(): Promise<MongoClient> {
-  const uri = process.env.DATABASE_URL;
+  const uri = process.env.DATABASE_URL || process.env.MONGODB_URI;
   if (!uri || uri.includes("USER:PASSWORD@CLUSTER")) {
     throw new Error(
-      "DATABASE_URL MongoDB Atlas belum dikonfigurasi dalam .env"
+      "DATABASE_URL atau MONGODB_URI MongoDB Atlas belum dikonfigurasi"
     );
   }
 
