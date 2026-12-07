@@ -8,6 +8,11 @@ import { calculateContractDates } from "@/lib/date/businessDays";
 import { CONTRACT_PROFILE } from "@/lib/data/jadual7";
 
 const updateContractSchema = z.object({
+  title: z.string().min(3).max(500).optional(),
+  client: z.string().min(2).max(200).optional(),
+  contractor: z.string().min(2).max(200).optional(),
+  location: z.string().min(2).max(300).optional(),
+  durationMonths: z.number().int().min(1).max(120).optional(),
   sstDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tarikh mesti YYYY-MM-DD")
@@ -62,16 +67,31 @@ export async function PATCH(req: Request) {
       );
     }
 
-    const { sstDate, endDateRule, status, notes } = parsed.data;
+    const {
+      title,
+      client,
+      contractor,
+      location,
+      durationMonths,
+      sstDate,
+      endDateRule,
+      status,
+      notes,
+    } = parsed.data;
+
+    const effectiveDuration =
+      durationMonths ?? Number(existing.durationMonths ?? 36);
+
     const calculated = sstDate
-      ? calculateContractDates(
-          sstDate,
-          Number(existing.durationMonths ?? 36),
-          endDateRule
-        )
+      ? calculateContractDates(sstDate, effectiveDuration, endDateRule)
       : { startDate: null, endDate: null };
 
     const updateFields = {
+      title: title ?? existing.title,
+      client: client ?? existing.client,
+      contractor: contractor ?? existing.contractor,
+      location: location ?? existing.location,
+      durationMonths: effectiveDuration,
       sstDate,
       startDate: calculated.startDate,
       endDate: calculated.endDate,
@@ -92,13 +112,15 @@ export async function PATCH(req: Request) {
       action: "CONTRACT_UPDATED",
       entityType: "contract",
       entityId: CONTRACT_PROFILE.contractNumber,
-      summary: `Profil kontrak dikemas kini (SST: ${sstDate ?? "Belum ditetapkan"})`,
+      summary: `Profil kontrak dikemas kini (SST: ${sstDate ?? "Belum ditetapkan"}, Tempoh: ${effectiveDuration} bulan)`,
       beforeJson: {
+        title: existing.title,
         sstDate: existing.sstDate,
         endDate: existing.endDate,
         status: existing.status,
       },
       afterJson: {
+        title: updateFields.title,
         sstDate: updateFields.sstDate,
         endDate: updateFields.endDate,
         status: updateFields.status,

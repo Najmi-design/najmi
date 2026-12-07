@@ -6,7 +6,13 @@ import { requirePermission } from "@/lib/auth/guard";
 import { recordAuditLog } from "@/lib/db/audit";
 
 const patchPmSchema = z.object({
-  status: z.enum(["Dijadualkan", "Sedang Berjalan", "Dalam Semakan", "Selesai"]),
+  status: z
+    .enum(["Dijadualkan", "Sedang Berjalan", "Dalam Semakan", "Selesai"])
+    .optional(),
+  cycleLabel: z.string().min(2).max(60).optional(),
+  plannedStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  plannedEnd: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+  technicianName: z.string().min(2).max(120).optional(),
   findings: z.string().max(2000).optional(),
   recommendations: z.string().max(2000).optional(),
 });
@@ -36,20 +42,27 @@ export async function PATCH(
       .findOne({ _id: new ObjectId(id) });
 
     if (!existing) {
-      return NextResponse.json({ error: "Rekod PM tidak ditemui" }, { status: 404 });
+      return NextResponse.json(
+        { error: "Rekod PM tidak ditemui" },
+        { status: 404 }
+      );
     }
 
-    await db.collection("pmPlans").updateOne(
-      { _id: existing._id },
-      {
-        $set: {
-          status: parsed.data.status,
-          findings: parsed.data.findings ?? existing.findings,
-          recommendations: parsed.data.recommendations ?? existing.recommendations,
-          updatedAt: new Date(),
-        },
-      }
-    );
+    const updates = {
+      status: parsed.data.status ?? existing.status,
+      cycleLabel: parsed.data.cycleLabel ?? existing.cycleLabel,
+      plannedStart: parsed.data.plannedStart ?? existing.plannedStart,
+      plannedEnd: parsed.data.plannedEnd ?? existing.plannedEnd,
+      technicianName: parsed.data.technicianName ?? existing.technicianName,
+      findings: parsed.data.findings ?? existing.findings ?? "",
+      recommendations:
+        parsed.data.recommendations ?? existing.recommendations ?? "",
+      updatedAt: new Date(),
+    };
+
+    await db
+      .collection("pmPlans")
+      .updateOne({ _id: existing._id }, { $set: updates });
 
     await recordAuditLog({
       actorEmail: auth.user.email,
@@ -57,7 +70,7 @@ export async function PATCH(
       action: "PM_PLAN_UPDATED",
       entityType: "pmPlan",
       entityId: id,
-      summary: `Status PM ${existing.activityItemNumber} (${existing.cycleLabel}) -> ${parsed.data.status}`,
+      summary: `Pelan PM ${existing.activityItemNumber} (${updates.cycleLabel}) dikemas kini -> ${updates.status}`,
     });
 
     const updated = await db

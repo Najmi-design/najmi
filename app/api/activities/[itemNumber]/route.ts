@@ -8,16 +8,27 @@ import { recordAuditLog } from "@/lib/db/audit";
 import { CONTRACT_PROFILE } from "@/lib/data/jadual7";
 
 const updateActivitySchema = z.object({
-  status: z.enum([
-    "not_started",
-    "in_progress",
-    "under_review",
-    "completed",
-    "overdue",
-  ]),
-  progressPercent: z.number().min(0).max(100),
+  titleDisplay: z.string().min(2).max(400).optional(),
+  frequencyOriginal: z.string().min(1).max(120).optional(),
+  durationOriginal: z.string().min(1).max(160).optional(),
+  recurrenceType: z
+    .enum([
+      "once",
+      "monthly",
+      "six_monthly",
+      "continuous",
+      "as_needed",
+      "event_triggered",
+    ])
+    .optional(),
+  baselineMonths: z.array(z.number().int().min(1).max(36)).optional(),
+  status: z
+    .enum(["not_started", "in_progress", "under_review", "completed", "overdue"])
+    .optional(),
+  progressPercent: z.number().min(0).max(100).optional(),
   picName: z.string().max(120).optional(),
   notes: z.string().max(2000).optional(),
+  changeReason: z.string().max(500).optional(),
 });
 
 export async function PATCH(
@@ -67,9 +78,24 @@ export async function PATCH(
       );
     }
 
+    const nextMonths = parsed.data.baselineMonths
+      ? Array.from(new Set(parsed.data.baselineMonths)).sort((a, b) => a - b)
+      : existing.baselineMonths;
+
     const updateFields = {
-      status: parsed.data.status,
-      progressPercent: parsed.data.progressPercent,
+      titleDisplay:
+        parsed.data.titleDisplay !== undefined
+          ? parsed.data.titleDisplay.trim()
+          : (existing.titleDisplay ?? existing.titleOriginal),
+      frequencyOriginal:
+        parsed.data.frequencyOriginal ?? existing.frequencyOriginal,
+      durationOriginal:
+        parsed.data.durationOriginal ?? existing.durationOriginal,
+      recurrenceType: parsed.data.recurrenceType ?? existing.recurrenceType,
+      baselineMonths: nextMonths,
+      status: parsed.data.status ?? existing.status,
+      progressPercent:
+        parsed.data.progressPercent ?? existing.progressPercent ?? 0,
       picName: parsed.data.picName ?? existing.picName ?? "",
       notes: parsed.data.notes ?? existing.notes ?? "",
       updatedBy: auth.user.email,
@@ -86,16 +112,18 @@ export async function PATCH(
       action: "ACTIVITY_UPDATED",
       entityType: "activity",
       entityId: decodedItem,
-      summary: `Aktiviti ${decodedItem} dikemas kini: status=${updateFields.status}, progress=${updateFields.progressPercent}%`,
+      summary: `Aktiviti ${decodedItem} dikemas kini${parsed.data.changeReason ? ` (${parsed.data.changeReason})` : ""}: status=${updateFields.status}, progress=${updateFields.progressPercent}%`,
       beforeJson: {
         status: existing.status,
         progressPercent: existing.progressPercent,
         picName: existing.picName,
+        baselineMonths: existing.baselineMonths,
       },
       afterJson: {
         status: updateFields.status,
         progressPercent: updateFields.progressPercent,
         picName: updateFields.picName,
+        baselineMonths: updateFields.baselineMonths,
       },
     });
 
@@ -108,6 +136,63 @@ export async function PATCH(
     console.error("PATCH /api/activities/[itemNumber] error:", err);
     return NextResponse.json(
       { error: "Gagal mengemas kini aktiviti" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(
+  _req: Request,
+  context: { params: Promise<{ itemNumber: string }> }
+) {
+  const auth = await requirePermission("contract:edit");
+  if (auth.error) return auth.error;
+
+  try {
+    const { itemNumber } = await context.params;
+    const decodedItem = decodeURIComponent(itemNumber);
+
+    await ensureSeeded();
+    const db = await getDb();
+    const existing = await db.collection("activities").findOne({
+      contractNumber: CONTRACT_PROFILE.contractNumber,
+      itemNumber: decodedItem,
+    });
+
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Aktiviti tidak ditemui" },
+        { status: 404 }
+      );
+    }
+
+    if (existing.isMandatoryBaseline) {
+      return NextResponse.json(
+        {
+          error:
+            "Item baseline asal Jadual 7 tidak boleh dipadam. Gunakan fungsi kemas kini.",
+        },
+        { status: 403 }
+      );
+    }
+
+    await db.collection("activities").deleteOne({ _id: existing._id });
+
+    await recordAuditLog({
+      actorEmail: auth.user.email,
+      actorRole: auth.user.role,
+      action: "ACTIVITY_DELETED",
+      entityType: "activity",
+      entityId: decodedItem,
+      summary: `Aktiviti tambahan ${decodedItem} dipadam`,
+      beforeJson: existing,
+    });
+
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    console.error("DELETE /api/activities/[itemNumber] error:", err);
+    return NextResponse.json(
+      { error: "Gagal memadam aktiviti" },
       { status: 500 }
     );
   }

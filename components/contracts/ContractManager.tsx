@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Building2, Calendar, FileCheck2, Lock, MapPin, Save } from "lucide-react";
+import { Lock, Save } from "lucide-react";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import {
   ACTIVITY_GROUPS,
@@ -27,6 +27,13 @@ interface ContractData {
 
 export function ContractManager() {
   const [contract, setContract] = useState<ContractData | null>(null);
+  const [title, setTitle] = useState<string>(CONTRACT_PROFILE.title);
+  const [client, setClient] = useState<string>(CONTRACT_PROFILE.client);
+  const [contractor, setContractor] = useState<string>(CONTRACT_PROFILE.contractor);
+  const [location, setLocation] = useState<string>(CONTRACT_PROFILE.location);
+  const [durationMonths, setDurationMonths] = useState<number>(
+    CONTRACT_PROFILE.durationMonths
+  );
   const [sstDate, setSstDate] = useState("");
   const [endDateRule, setEndDateRule] = useState<"inclusive" | "exclusive">(
     "exclusive"
@@ -45,6 +52,11 @@ export function ContractManager() {
       .then((data) => {
         if (data.contract) {
           setContract(data.contract);
+          setTitle(data.contract.title ?? CONTRACT_PROFILE.title);
+          setClient(data.contract.client ?? CONTRACT_PROFILE.client);
+          setContractor(data.contract.contractor ?? CONTRACT_PROFILE.contractor);
+          setLocation(data.contract.location ?? CONTRACT_PROFILE.location);
+          setDurationMonths(Number(data.contract.durationMonths ?? 36));
           setSstDate(data.contract.sstDate ?? "");
           setEndDateRule(data.contract.endDateRule ?? "exclusive");
           setStatus(data.contract.status ?? "Belum Mula");
@@ -63,6 +75,11 @@ export function ContractManager() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          title,
+          client,
+          contractor,
+          location,
+          durationMonths: Number(durationMonths),
           sstDate: sstDate.trim() ? sstDate.trim() : null,
           endDateRule,
           status,
@@ -80,7 +97,7 @@ export function ContractManager() {
       setContract(data.contract);
       setMessage({
         type: "ok",
-        text: "Profil kontrak & tarikh SST berjaya disimpan ke MongoDB Atlas.",
+        text: "Profil kontrak & tarikh SST berjaya dikemas kini dalam MongoDB Atlas.",
       });
     } catch {
       setMessage({ type: "err", text: "Ralat rangkaian pelayan" });
@@ -90,53 +107,90 @@ export function ContractManager() {
   };
 
   return (
-    <div className="grid gap-6 lg:grid-cols-3">
-      <section className="space-y-5 rounded-xl border border-border bg-surface p-6 shadow-xs lg:col-span-2">
+    <form onSubmit={handleSave} className="grid gap-6 lg:grid-cols-3">
+      <section className="space-y-4 rounded-xl border border-border bg-surface p-6 shadow-xs lg:col-span-2">
         <div className="flex items-center justify-between border-b border-border pb-3">
           <h3 className="text-base font-semibold text-primary-900">
-            Butiran Perjanjian
+            Butiran Perjanjian (Boleh Diedit)
           </h3>
           <span className="rounded-md bg-primary-100 px-2.5 py-1 text-xs font-semibold text-primary-900">
             {CONTRACT_PROFILE.contractNumber}
           </span>
         </div>
 
-        <dl className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <dt className="text-xs font-medium text-muted">Tajuk Kontrak</dt>
-            <dd className="mt-1 text-sm font-medium leading-relaxed text-text">
-              {CONTRACT_PROFILE.title}
-            </dd>
+            <label htmlFor="contract-title" className="block text-xs font-semibold text-text">
+              Tajuk Kontrak
+            </label>
+            <textarea
+              id="contract-title"
+              rows={2}
+              required
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-none"
+            />
           </div>
+
           <div>
-            <dt className="text-xs font-medium text-muted">Klien / Agensi</dt>
-            <dd className="mt-1 flex items-start gap-2 text-sm text-text">
-              <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-primary-700" />
-              <span>{CONTRACT_PROFILE.client}</span>
-            </dd>
+            <label htmlFor="contract-client" className="block text-xs font-semibold text-text">
+              Klien / Agensi
+            </label>
+            <input
+              id="contract-client"
+              type="text"
+              required
+              value={client}
+              onChange={(e) => setClient(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-none"
+            />
           </div>
+
           <div>
-            <dt className="text-xs font-medium text-muted">Syarikat Kontraktor</dt>
-            <dd className="mt-1 flex items-start gap-2 text-sm text-text">
-              <FileCheck2 className="mt-0.5 h-4 w-4 shrink-0 text-primary-700" />
-              <span>{CONTRACT_PROFILE.contractor}</span>
-            </dd>
+            <label htmlFor="contract-contractor" className="block text-xs font-semibold text-text">
+              Syarikat Kontraktor
+            </label>
+            <input
+              id="contract-contractor"
+              type="text"
+              required
+              value={contractor}
+              onChange={(e) => setContractor(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-none"
+            />
           </div>
+
           <div>
-            <dt className="text-xs font-medium text-muted">Lokasi Pelaksanaan</dt>
-            <dd className="mt-1 flex items-start gap-2 text-sm text-text">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary-700" />
-              <span>{CONTRACT_PROFILE.location}</span>
-            </dd>
+            <label htmlFor="contract-location" className="block text-xs font-semibold text-text">
+              Lokasi Pelaksanaan
+            </label>
+            <input
+              id="contract-location"
+              type="text"
+              required
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-none"
+            />
           </div>
+
           <div>
-            <dt className="text-xs font-medium text-muted">Tempoh Kontrak</dt>
-            <dd className="mt-1 flex items-center gap-2 text-sm font-semibold text-text">
-              <Calendar className="h-4 w-4 text-primary-700" />
-              <span>{CONTRACT_PROFILE.durationMonths} bulan</span>
-            </dd>
+            <label htmlFor="contract-duration" className="block text-xs font-semibold text-text">
+              Tempoh Kontrak (Bulan)
+            </label>
+            <input
+              id="contract-duration"
+              type="number"
+              min={1}
+              max={120}
+              required
+              value={durationMonths}
+              onChange={(e) => setDurationMonths(Number(e.target.value))}
+              className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text focus:border-primary-600 focus:outline-none"
+            />
           </div>
-        </dl>
+        </div>
 
         <div className="border-t border-border pt-4">
           <div className="grid gap-3 text-xs sm:grid-cols-3">
@@ -153,7 +207,7 @@ export function ContractManager() {
               </p>
             </div>
             <div className="rounded-lg border border-border bg-background p-3">
-              <p className="text-muted">Tarikh Tamat (36 Bulan)</p>
+              <p className="text-muted">Tarikh Tamat ({durationMonths} Bulan)</p>
               <p className="mt-1 text-sm font-semibold text-text">
                 {contract?.endDate ?? "Menunggu SST"}
               </p>
@@ -165,7 +219,7 @@ export function ContractManager() {
       <section className="space-y-4 rounded-xl border border-border bg-surface p-6 shadow-xs">
         <div className="flex items-center justify-between border-b border-border pb-3">
           <h3 className="text-base font-semibold text-primary-900">
-            Kemas Kini Tarikh SST
+            Jadual &amp; Status Kontrak
           </h3>
           <StatusBadge
             variant={contract?.sstDate ? "in_progress" : "unconfigured"}
@@ -173,7 +227,7 @@ export function ContractManager() {
           />
         </div>
 
-        <form onSubmit={handleSave} className="space-y-3 text-sm">
+        <div className="space-y-3 text-sm">
           <div>
             <label htmlFor="sst-date" className="block text-xs font-semibold text-text">
               Tarikh Surat Setuju Terima (SST)
@@ -199,8 +253,8 @@ export function ContractManager() {
               }
               className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-text"
             >
-              <option value="exclusive">SST + 36 Bulan (Eksklusif)</option>
-              <option value="inclusive">SST + 36 Bulan - 1 Hari (Inklusif)</option>
+              <option value="exclusive">SST + Tempoh (Eksklusif)</option>
+              <option value="inclusive">SST + Tempoh - 1 Hari (Inklusif)</option>
             </select>
           </div>
 
@@ -225,7 +279,7 @@ export function ContractManager() {
 
           <div>
             <label htmlFor="contract-notes" className="block text-xs font-semibold text-text">
-              Catatan
+              Catatan / Rujukan Mesyuarat
             </label>
             <textarea
               id="contract-notes"
@@ -241,8 +295,8 @@ export function ContractManager() {
             <p
               className={`rounded-lg px-3 py-2 text-xs font-medium ${
                 message.type === "ok"
-                  ? "bg-emerald-50 text-success border border-emerald-200"
-                  : "bg-red-50 text-danger border border-red-200"
+                  ? "border border-emerald-200 bg-emerald-50 text-success"
+                  : "border border-red-200 bg-red-50 text-danger"
               }`}
             >
               {message.text}
@@ -255,21 +309,21 @@ export function ContractManager() {
             className="flex w-full items-center justify-center gap-2 rounded-lg bg-primary-700 px-4 py-2 text-xs font-semibold text-white hover:bg-primary-900 disabled:opacity-60"
           >
             <Save className="h-4 w-4" aria-hidden="true" />
-            <span>{saving ? "Menyimpan..." : "Simpan Profil Kontrak"}</span>
+            <span>{saving ? "Menyimpan..." : "Simpan Perubahan Kontrak"}</span>
           </button>
-        </form>
+        </div>
 
         <div className="rounded-lg border border-border bg-background p-3 text-xs text-muted">
           <p className="flex items-center gap-1.5 font-semibold text-text">
             <Lock className="h-3.5 w-3.5 text-primary-700" aria-hidden="true" />
-            {ACTIVITY_GROUPS.length} Kumpulan · {JADUAL_7_ACTIVITIES.length} Aktiviti
+            {ACTIVITY_GROUPS.length} Kumpulan · {JADUAL_7_ACTIVITIES.length} Item Baseline
           </p>
           <p className="mt-1">
-            Hanya Admin Hospital / SysAdmin boleh mengubah tarikh SST. Semua
+            Hanya Admin Hospital / SysAdmin boleh mengubah profil kontrak. Semua
             perubahan direkodkan dalam Audit Trail.
           </p>
         </div>
       </section>
-    </div>
+    </form>
   );
 }
